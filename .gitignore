@@ -1,0 +1,12 @@
+.env
+.deps/
+.tools/
+.venv/
+data/
+node_modules/
+__pycache__/
+.ruff_cache/
+*-test.png
+qa-*
+template.docx
+*.log
