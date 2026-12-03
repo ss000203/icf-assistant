@@ -1,0 +1,49 @@
+services:
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ICF_WEB_PORT:-8766}:8765"
+    environment:
+      ICF_PADDLE_URL: http://ocr:8000
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      ICF_MODEL: ${ICF_MODEL:-deepseek-flash}
+      ICF_MODEL_URL: ${ICF_MODEL_URL:-https://api.deepseek.com/chat/completions}
+      ICF_EMBED_URL: ${ICF_EMBED_URL:-}
+      ICF_EMBED_MODEL: ${ICF_EMBED_MODEL:-BAAI/bge-m3}
+    volumes:
+      - projects:/data
+      - type: bind
+        source: ./template.docx
+        target: /app/template.docx
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/', timeout=4)"]
+      interval: 30s
+      start_period: 10s
+      timeout: 6s
+      retries: 3
+  ocr:
+    build:
+      context: .
+      target: ocr
+    restart: unless-stopped
+    environment:
+      PADDLE_PDX_MODEL_SOURCE: ${ICF_MODEL_SOURCE:-bos}
+      OMP_NUM_THREADS: "4"
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      - models:/root/.paddlex
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      start_period: 20m
+      timeout: 6s
+      retries: 3
+volumes:
+  projects:
+  models:

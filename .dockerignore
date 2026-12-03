@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!requirements.txt
+!app.py
+!writing.py
+!documents.py
+!paddle_client.py
+!ocr_service.py
+!model_cache.py
+!static/
+!static/index.html
+!static/app.js
+!static/style.css

@@ -28,11 +28,15 @@ import writing
 from documents import META, SLOTS, export, layout, parse
 
 if not os.getenv("ICF_DATA"):
+    settings = {
+        "ICF_MODEL",
+        "ICF_MODEL_URL",
+        "ICF_EMBED_URL",
+        "ICF_EMBED_MODEL",
+        "ICF_PADDLE_URL",
+    }
     for key, value in dotenv_values(ROOT / ".env", encoding="utf-8-sig").items():
-        if (
-            key in {"ICF_MODEL", "ICF_MODEL_URL", "ICF_EMBED_URL", "ICF_EMBED_MODEL"}
-            and value
-        ):
+        if key in settings and value:
             os.environ.setdefault(key, value)
 
 DATA = Path(os.getenv("ICF_DATA", ROOT / "data")).resolve()

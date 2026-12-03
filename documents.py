@@ -15,6 +15,8 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 from docx.table import Table
 
+import paddle_client
+
 ROOT = Path(__file__).parent
 TEMPLATE = ROOT / "template.docx"
 # Each entry replaces a contiguous range of paragraphs in SOP-CTR-079-A03, revision 03.
@@ -258,24 +260,41 @@ def parse(path):
                     for b in page.get_text("blocks", sort=True)
                     if b[6] == 0 and b[4].strip()
                 ]
-                for b in blocks:
-                    put(b[:4], b[4], "正文")
+                rows = []
                 if sum(len(b[4]) for b in blocks) < 30:
-                    try:
-                        rows = recognize(page)
-                    except Exception:
-                        rows = []
-                    for box, line in rows:
-                        line = re.sub(r"(?<=[一-龥])\s+(?=[一-龥])", "", line)
-                        put(box, line, "OCR")
+                    url = os.getenv("ICF_PADDLE_URL")
+                    engine = "PaddleOCR-VL"
+                    if url:
+                        try:
+                            rows = paddle_client.recognize(url, page)
+                        except Exception:
+                            rows = []
+                    if not rows:
+                        engine = "Windows OCR" if os.name == "nt" else "Tesseract OCR"
+                        try:
+                            rows = [(box, line, "OCR") for box, line in recognize(page)]
+                        except Exception:
+                            rows = []
+                        if url:
+                            warnings.append(
+                                f"第 {i} 页 PaddleOCR-VL 未返回可用内容，已尝试 {engine}。"
+                            )
+                    for box, line, kind in rows:
+                        line = re.sub(r"(?<=[一-龥])[ \t　]+(?=[一-龥])", "", line)
+                        put(box, line, kind)
                     warnings.append(
                         f"第 {i} 页"
                         + (
-                            "使用 OCR，请核对数字和表格。"
+                            f"使用 {engine}，请核对数字和表格。"
                             if rows
                             else "可读取文字较少，请核对原件。"
                         )
                     )
+                for b in blocks:
+                    if not any(b[4].strip() in line for _, line, _ in rows):
+                        put(b[:4], b[4], "正文")
+                if any(kind == "表格" for _, _, kind in rows):
+                    continue
                 try:
                     tables = page.find_tables().tables
                     for table in tables:
